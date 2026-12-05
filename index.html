@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Маникюр — запись онлайн</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F0FA; --card:#FFFFFF; --ink:#241A38; --muted:#6E6482;
+  --line:#DDD4EC; --accent:#7A3FD1; --accent-ink:#FFFFFF; --soft:#E9DFFA; --ok:#1F7A4D;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 'Onest',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding-bottom:150px}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+header{padding:44px 0 20px}
+h1{font:700 clamp(34px,9vw,52px)/1.05 'Unbounded','Onest',sans-serif;margin:0 0 10px;letter-spacing:-.02em}
+header p{margin:0;color:var(--muted);max-width:44ch}
+h2{font:500 19px/1.3 'Unbounded','Onest',sans-serif;margin:34px 0 14px}
+h2 span{color:var(--accent);margin-right:8px}
+.svc{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer;font:inherit;color:inherit}
+.svc[aria-pressed="true"]{border-color:var(--accent);background:#FBF8FF;box-shadow:inset 0 0 0 1px var(--accent)}
+.box{flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);margin-top:2px;display:grid;place-items:center;background:#fff}
+.svc[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent)}
+.svc[aria-pressed="true"] .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.svc .t{flex:1}
+.svc b{font-weight:600;display:block}
+.svc small{color:var(--muted)}
+.price{font-weight:600;white-space:nowrap}
+.days,.times{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 13px;cursor:pointer;text-align:center;min-width:64px}
+.chip small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip[aria-pressed="true"] small{color:#E6D9FB}
+.chip:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+.hint{color:var(--muted);margin:0 0 10px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:640px;margin:0 auto}
+.sum{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.sum b{font:600 20px 'Onest',sans-serif;color:var(--ink)}
+.go{display:block;text-align:center;text-decoration:none;font:600 16px 'Onest',sans-serif;background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:14px 18px}
+.go[aria-disabled="true"]{background:#CFC6E0;pointer-events:none}
+:focus-visible{outline:3px solid #B58CF2;outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.svc,.chip,.go{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Маникюр</h1>
+    <p>Выберите услуги, день и время. Запись подтвердится в Telegram.</p>
+  </header>
+
+  <main>
+    <h2><span>1</span>Услуги</h2>
+    <div id="services"></div>
+
+    <h2><span>2</span>День</h2>
+    <div class="days" id="days"></div>
+
+    <h2><span>3</span>Время</h2>
+    <p class="hint" id="timeHint">Сначала выберите день.</p>
+    <div class="times" id="times"></div>
+  </main>
+</div>
+
+<div class="bar">
+  <div class="in">
+    <div class="sum"><span id="info">Выберите услуги</span><b id="total">0 ₽</b></div>
+    <a class="go" id="go" href="#" aria-disabled="true" target="_blank" rel="noopener">Записаться в Telegram</a>
+  </div>
+</div>
+
+<script>
+/* ===== НАСТРОЙКИ: меняйте здесь ===== */
+const CONFIG = {
+  telegram: 'volchonok12',
+  daysAhead: 14,
+  services: [
+    { id: 'classic',  name: 'Классический маникюр',     desc: 'Обработка кутикулы, форма',      min: 60,  price: 1500 },
+    { id: 'gel',      name: 'Покрытие гель-лаком',       desc: 'Однотонное, с базой и топом',     min: 60,  price: 1800 },
+    { id: 'combo',    name: 'Маникюр + гель-лак',        desc: 'Полный комплекс',                 min: 120, price: 2900 },
+    { id: 'remove',   name: 'Снятие покрытия',           desc: 'Гель-лак, наращивание',           min: 30,  price: 500  },
+    { id: 'extend',   name: 'Наращивание',               desc: 'Гель, любая форма',               min: 150, price: 4000 },
+    { id: 'design',   name: 'Дизайн, один ноготь',       desc: 'Рисунок, стразы, фольга',         min: 10,  price: 150  },
+    { id: 'pedicure', name: 'Педикюр',                   desc: 'Аппаратный, без покрытия',        min: 90,  price: 2500 }
+  ],
+  /* Часы приёма по дням недели: 0 — воскресенье, 1 — понедельник ... 6 — суббота. null — выходной */
+  hours: {
+    0: null,
+    1: ['10:00','12:00','14:00','16:00','18:00'],
+    2: ['10:00','12:00','14:00','16:00','18:00'],
+    3: ['10:00','12:00','14:00','16:00','18:00'],
+    4: ['10:00','12:00','14:00','16:00','18:00'],
+    5: ['10:00','12:00','14:00','16:00','18:00'],
+    6: ['10:00','12:00','14:00']
+  },
+  /* Занятое время: { '2026-12-10': ['12:00','14:00'] } */
+  busy: {}
+};
+/* ===================================== */
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('ru-RU') + ' ₽';
+const state = { picked: new Set(), date: null, time: null };
+const key = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+
+function renderServices(){
+  $('services').innerHTML = '';
+  CONFIG.services.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'svc'; b.setAttribute('aria-pressed','false');
+    b.innerHTML = '<span class="box"></span><span class="t"><b>' + s.name + '</b><small>' + s.desc + ' · ' + s.min + ' мин</small></span><span class="price">' + fmt(s.price) + '</span>';
+    b.onclick = () => {
+      state.picked.has(s.id) ? state.picked.delete(s.id) : state.picked.add(s.id);
+      b.setAttribute('aria-pressed', state.picked.has(s.id));
+      update();
+    };
+    $('services').appendChild(b);
+  });
+}
+
+function renderDays(){
+  const box = $('days'); box.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i < CONFIG.daysAhead; i++){
+    const d = new Date(today); d.setDate(today.getDate() + i);
+    if (!CONFIG.hours[d.getDay()]) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed','false');
+    b.innerHTML = '<small>' + d.toLocaleDateString('ru-RU',{weekday:'short'}) + '</small>' + d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','');
+    b.onclick = () => {
+      state.date = d; state.time = null;
+      [...box.children].forEach(c => c.setAttribute('aria-pressed', c === b));
+      renderTimes(); update();
+    };
+    box.appendChild(b);
+  }
+}
+
+function renderTimes(){
+  const box = $('times'); box.innerHTML = '';
+  if (!state.date){ $('timeHint').textContent = 'Сначала выберите день.'; return; }
+  $('timeHint').textContent = 'Свободное время на ' + state.date.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}) + ':';
+  const busy = CONFIG.busy[key(state.date)] || [];
+  const now = new Date();
+  CONFIG.hours[state.date.getDay()].forEach(t => {
+    const [h,m] = t.split(':').map(Number);
+    const at = new Date(state.date); at.setHours(h,m,0,0);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = t; b.setAttribute('aria-pressed','false');
+    b.disabled = busy.includes(t) || at <= now;
+    b.onclick = () => {
+      state.time = t;
+      [...box.children].forEach(c => c.setAttribute('aria-pressed', c === b));
+      update();
+    };
+    box.appendChild(b);
+  });
+}
+
+function update(){
+  const list = CONFIG.services.filter(s => state.picked.has(s.id));
+  const total = list.reduce((a,s) => a + s.price, 0);
+  const mins = list.reduce((a,s) => a + s.min, 0);
+  $('total').textContent = fmt(total);
+  const go = $('go');
+  let missing = null;
+  if (!list.length) missing = 'Выберите услуги';
+  else if (!state.date) missing = 'Выберите день';
+  else if (!state.time) missing = 'Выберите время';
+  const h = Math.floor(mins/60), m = mins % 60;
+  const dur = (h ? h + ' ч ' : '') + (m ? m + ' мин' : '');
+  $('info').textContent = missing || (list.length + ' усл. · около ' + dur.trim());
+  if (missing){ go.setAttribute('aria-disabled','true'); go.href = '#'; return; }
+  const dateStr = state.date.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  const text = 'Здравствуйте! Хочу записаться.\n' +
+    'Услуги: ' + list.map(s => s.name).join(', ') + '\n' +
+    'Дата: ' + dateStr + '\nВремя: ' + state.time + '\nИтого: ' + fmt(total);
+  go.href = 'https://t.me/' + CONFIG.telegram + '?text=' + encodeURIComponent(text);
+  go.setAttribute('aria-disabled','false');
+}
+
+renderServices(); renderDays(); renderTimes(); update();
+</script>
+</body>
+</html>
